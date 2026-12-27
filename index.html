@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="一个正在学习前端开发的个人介绍网站。"
+    />
+    <title>你好，我是林默 | 前端学习者</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <nav class="nav container" aria-label="主导航">
+        <a class="brand" href="#home" aria-label="返回首页">LM<span>.</span></a>
+
+        <button class="menu-toggle" type="button" aria-label="打开菜单" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+
+        <div class="nav-links">
+          <a class="nav-link active" href="#home">首页</a>
+          <a class="nav-link" href="#about">关于我</a>
+          <a class="nav-link" href="#skills">技能</a>
+          <a class="nav-link" href="#contact">联系我</a>
+        </div>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero section" id="home">
+        <div class="container hero-grid">
+          <div class="hero-copy reveal">
+            <p class="eyebrow">HELLO, WORLD <span>✦</span></p>
+            <h1>把好奇心，<br /><em>写成</em>有趣的网页。</h1>
+            <p class="hero-text">
+              你好，我是林默，一名正在探索前端世界的学习者。<br />
+              我喜欢用代码把想法变成简单、实用又有温度的体验。
+            </p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="#about">认识一下 <span>↗</span></a>
+              <a class="text-link" href="#contact">和我聊聊 <span>→</span></a>
+            </div>
+          </div>
+
+          <div class="hero-art reveal" aria-label="抽象的个人头像插图" role="img">
+            <div class="art-orbit orbit-one"></div>
+            <div class="art-orbit orbit-two"></div>
+            <div class="portrait-card">
+              <div class="portrait-face">
+                <span class="face-hair"></span>
+                <span class="face-eye eye-left"></span>
+                <span class="face-eye eye-right"></span>
+                <span class="face-smile"></span>
+              </div>
+              <span class="portrait-label">curious<br />&amp; creative</span>
+            </div>
+            <span class="float-dot dot-one"></span>
+            <span class="float-dot dot-two"></span>
+            <span class="float-star">✦</span>
+          </div>
+        </div>
+        <a class="scroll-cue" href="#about" aria-label="向下浏览">向下浏览 <span>↓</span></a>
+      </section>
+
+      <section class="about section" id="about">
+        <div class="container about-grid">
+          <div class="section-heading reveal">
+            <p class="eyebrow">01 / ABOUT ME</p>
+            <h2>保持学习，<br /><em>保持热爱。</em></h2>
+          </div>
+          <div class="about-content reveal">
+            <p class="lead">
+              我相信，好的设计不需要复杂，它应该自然、清晰，并且让人愿意多停留一会儿。
+            </p>
+            <p>
+              目前我正在学习 HTML、CSS 和 JavaScript，练习将视觉想法转化为真实的交互页面。闲暇时我喜欢拍照、听音乐，也会记录那些让我灵感迸发的小事。
+            </p>
+            <div class="about-facts">
+              <div><strong>01</strong><span>正在学习<br />前端开发</span></div>
+              <div><strong>∞</strong><span>对新事物<br />保持好奇</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="skills section" id="skills">
+        <div class="container">
+          <div class="skills-intro reveal">
+            <p class="eyebrow">02 / MY TOOLKIT</p>
+            <h2>我的<br /><em>小工具箱。</em></h2>
+            <p>一步一步，把基础打牢，再把细节做好。</p>
+          </div>
+          <div class="skills-list">
+            <article class="skill-card reveal">
+              <span class="skill-number">01</span>
+              <div><h3>HTML</h3><p>语义化结构 · 可访问性</p></div>
+              <span class="skill-arrow">↗</span>
+            </article>
+            <article class="skill-card reveal">
+              <span class="skill-number">02</span>
+              <div><h3>CSS</h3><p>响应式布局 · 视觉细节</p></div>
+              <span class="skill-arrow">↗</span>
+            </article>
+            <article class="skill-card reveal">
+              <span class="skill-number">03</span>
+              <div><h3>JavaScript</h3><p>页面交互 · 逻辑思维</p></div>
+              <span class="skill-arrow">↗</span>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="contact section" id="contact">
+        <div class="container contact-box reveal">
+          <p class="eyebrow">03 / SAY HELLO</p>
+          <h2>有想法？<br /><em>一起聊聊。</em></h2>
+          <p>无论是一个新点子，还是简单的问候，都欢迎发来消息。</p>
+          <a class="button button-light" href="mailto:hello@example.com">hello@example.com <span>↗</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span>© <span id="current-year"></span> 林默</span>
+        <span>用一点代码，做一点有趣的事。</span>
+      </div>
+    </footer>
+
+    <script src="script.js"></script>
+  </body>
+</html>
