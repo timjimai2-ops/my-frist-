@@ -84,7 +84,7 @@ export type MA = {
 
 const base = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const pending = new Map<string, Promise<unknown>>();
-function read<T>(path: string): Promise<T> {
+export function read<T>(path: string): Promise<T> {
   const current = pending.get(path);
   if (current) return current as Promise<T>;
   const job = fetch(base + "/api/v1/" + path, {
@@ -102,11 +102,13 @@ function read<T>(path: string): Promise<T> {
     .then(async (res) => {
       if (!res.ok)
         throw new Error(
-          res.status === 404
-            ? "暂无符合条件的行情记录"
-            : res.status === 422
-              ? "请检查股票代码及查询参数"
-              : "行情服务不可用（HTTP " + res.status + "）",
+          res.status === 404 && path.endsWith("/profile")
+            ? "暂无该证券基础资料"
+            : res.status === 404
+              ? "暂无符合条件的行情记录"
+              : res.status === 422
+                ? "请检查股票代码及查询参数"
+                : "行情服务不可用（HTTP " + res.status + "）",
         );
       const result = await res.json().catch(() => null);
       if (result?.status === "unavailable" && Array.isArray(result.issues)) {
@@ -122,7 +124,9 @@ function read<T>(path: string): Promise<T> {
         (result.code != null && result.code !== 0)
       )
         throw new Error("数据源暂不可用，请稍后刷新");
-      if (path === "market/indices") {
+      if (path.startsWith("stocks/search?")) {
+        if (!Array.isArray(result.items)) throw new Error("证券搜索响应异常");
+      } else if (path === "market/indices") {
         if (!Array.isArray(result.data?.indices) || !result.data.indices.length)
           throw new Error("暂无指数快照");
       } else if (path === "market/history/summary") {
@@ -157,3 +161,36 @@ export function useData<T>(path: string, revision = 0) {
   }, [id, path]);
   return state.id === id ? state : { id };
 }
+
+export type Security = {
+  thscode: string;
+  ticker: string;
+  name: string;
+  exchange: "SH" | "SZ" | "BJ";
+  asset_type: string;
+  currency: string;
+  list_date: string | null;
+  end_date: string | null;
+  last_trade_date: string | null;
+  last_delivery_date: string | null;
+  source: string;
+  updated_at: string;
+  fetched_at: string;
+  source_timestamp_ms: number;
+  data_quality: Status;
+  missing_fields: string[];
+  listing_status: "unknown";
+  suspension_status: "unknown";
+  delisting_status: "unknown";
+};
+export type Catalog = {
+  items: Security[];
+  total: number;
+  page: number;
+  page_size: number;
+  data_source: string;
+  fetched_at: string;
+  completeness_status: Status;
+  data_quality: Status;
+  missing_fields: string[];
+};

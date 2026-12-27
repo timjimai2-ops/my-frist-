@@ -1,17 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import {
-  CircleHelp,
-  PanelLeft,
-  Menu,
-  Search,
-  Database,
-  ChevronRight,
-  X,
-  ChartSpline,
-} from "lucide-react";
+import StockSearch from "./StockSearch";
+import { usePathname } from "next/navigation";
+import { CircleHelp, PanelLeft, Menu, Database, ChevronRight, X, ChartSpline } from "lucide-react";
 import { modules } from "@/lib/modules";
 import { clock, colors } from "@/lib/format";
 
@@ -19,17 +11,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   const [mini, setMini] = useState(false);
   const [open, setOpen] = useState(false);
   const [time, setTime] = useState("");
-  const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const path = usePathname();
-  const router = useRouter();
   useEffect(() => {
     const timer = setInterval(() => setTime(clock(Date.now(), false)), 1000);
     function key(e: KeyboardEvent) {
-      if (e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey)) {
-        e.preventDefault();
-        input.current?.focus();
-      }
       if (e.key === "Escape") setOpen(false);
     }
     window.addEventListener("keydown", key);
@@ -104,31 +90,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <Menu size={21} />
           </button>
           <span className="product">China A-Share Intelligence</span>
-          <form
-            className="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const field = input.current!;
-              const code = field.value.trim().toUpperCase();
-              if (!/^\d{6}\.(SH|SZ|BJ)$/.test(code)) {
-                field.setCustomValidity("请输入完整代码，例如 600519.SH");
-                field.reportValidity();
-                return;
-              }
-              router.push("/stocks?code=" + code);
-              field.value = "";
-              field.blur();
-            }}
-          >
-            <Search size={16} />
-            <input
-              ref={input}
-              aria-label="搜索股票代码"
-              onChange={(e) => e.target.setCustomValidity("")}
-              placeholder="搜索代码，如 600519.SH"
-            />
-            <kbd>Ctrl K</kbd>
-          </form>
+          <StockSearch global />
           <div className="headtime">
             北京时间 <b>{time || "--:--:--"}</b>
           </div>
@@ -157,7 +119,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           partial 表示覆盖不完整或证券状态尚未核验。样本统计不代表完整 A
           股市场。未复权价格可能受分红、送股和配股影响。
         </p>
-        <p>导航中的空心圆表示模块尚未开放。使用 Ctrl K 可按股票代码查询历史日 K。</p>
+        <p>导航中的空心圆表示模块尚未开放。使用 Ctrl K 可按股票名称或代码查询历史日 K。</p>
       </dialog>
     </div>
   );

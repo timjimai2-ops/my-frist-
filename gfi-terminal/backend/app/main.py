@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes.analytics import router as analytics_router
 from app.api.routes.health import router
 from app.api.routes.market import router as market_router
+from app.api.routes.stocks import router as stocks_router
 from app.services.financial_api.client import FinancialAPIClient
 from app.services.market.market_overview_service import MarketService
 from app.core.config import Settings
@@ -29,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.market = MarketService(FinancialAPIClient(app.state.settings))
     app.include_router(market_router)
     app.include_router(analytics_router)
+    app.include_router(stocks_router)
     return app
 
 

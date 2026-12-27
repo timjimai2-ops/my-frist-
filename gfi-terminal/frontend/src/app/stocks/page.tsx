@@ -1,14 +1,17 @@
 "use client";
 import { Suspense, useState } from "react";
+import StockSearch, { exchanges } from "@/components/StockSearch";
 import Link from "next/link";
-import { useSearchParams, useRouter } from "next/navigation";
-import { ChartCandlestick, Info, Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ChartCandlestick, Info } from "lucide-react";
 import { Chart, Wait, Quality, Dot, Refresh } from "@/components/Common";
-import { useData, type HistoryData, type Bar, type MA } from "@/lib/api";
+import { useData, type Catalog, type HistoryData, type Bar, type MA } from "@/lib/api";
 import { num, clock, colors, yi } from "@/lib/format";
 
 function StockView({ code }: { code: string }) {
   const [version, refresh] = useState(0);
+  const profile = useData<Catalog>("stocks/" + code + "/profile", version);
+  const stock = profile.data?.items[0];
   const bars = useData<HistoryData<Bar>>("stocks/" + code + "/daily-k?recent=10", version);
   const ma = useData<HistoryData<MA>>("indicators/ma?thscode=" + code + "&recent=10", version);
   const r = bars.data?.items.at(-1);
@@ -24,13 +27,52 @@ function StockView({ code }: { code: string }) {
         </div>
       </div>
       <section className="panel stockfilter">
-        <StockForm initial={code} />
+        <StockSearch />
         <span>快捷查询</span>
         {["600519.SH", "000001.SZ", "920000.BJ"].map((c) => (
           <Link className={code === c ? "selected" : ""} key={c} href={"/stocks?code=" + c}>
             {c}
           </Link>
         ))}
+      </section>
+      <section className="panel security">
+        {stock ? (
+          <>
+            <div className="row panelhead">
+              <h2>{stock.name}</h2>
+              <code>{stock.thscode}</code>
+              <b className="label">
+                {exchanges[stock.exchange]} · {stock.exchange}
+              </b>
+              <Quality status={stock.data_quality} />
+            </div>
+            <div className="facts">
+              {[
+                ["资产类型", stock.asset_type],
+                ["币种", stock.currency],
+                ["上市日期", stock.list_date],
+                ["最后交易日", stock.last_trade_date],
+                ["上市状态", "未知"],
+                ["停牌状态", "未知"],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  {label}
+                  <b>{value ?? "未知"}</b>
+                </div>
+              ))}
+            </div>
+            <div className="factSource">
+              <span>{stock.source}</span>
+              <span>
+                资料更新{" "}
+                {new Date(stock.updated_at).toLocaleString("sv-SE", { timeZone: "Asia/Shanghai" })}
+              </span>
+              <span>来源就绪 {clock(stock.source_timestamp_ms)}</span>
+            </div>
+          </>
+        ) : (
+          <div role="status">{profile.error ?? "正在读取证券资料…"}</div>
+        )}
       </section>
       {r && bars.data ? (
         <>
@@ -137,32 +179,6 @@ function StockView({ code }: { code: string }) {
     </>
   );
 }
-function StockForm({ initial }: { initial: string }) {
-  const router = useRouter();
-  const [code, update] = useState(initial);
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        router.push("/stocks?code=" + code.trim().toUpperCase());
-      }}
-    >
-      <input
-        aria-label="股票代码"
-        value={code}
-        onChange={(e) => update(e.target.value.toUpperCase())}
-        required
-        pattern="[0-9]{6}[.](SH|SZ|BJ)"
-        title="代码格式示例 600519.SH"
-        placeholder="输入股票代码"
-      />
-      <button className="btn">
-        <Search size={15} />
-        查询
-      </button>
-    </form>
-  );
-}
 function StockPage() {
   const code = (useSearchParams().get("code") ?? "600519.SH").toUpperCase();
   if (!/^\d{6}\.(SH|SZ|BJ)$/.test(code))
@@ -170,7 +186,7 @@ function StockPage() {
       <>
         <h1>个股行情</h1>
         <section className="panel stockfilter">
-          <StockForm initial="" />
+          <StockSearch />
           请输入完整股票代码，例如 600519.SH
         </section>
       </>

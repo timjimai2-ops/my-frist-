@@ -1122,3 +1122,115 @@ tbody tr:hover {
     display: none;
   }
 }
+
+.stockSearch {
+  position: relative;
+}
+.suggestions {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max(100%, 320px);
+  max-width: calc(100vw - 36px);
+  max-height: min(360px, 45dvh);
+  overflow-y: auto;
+  z-index: 4;
+  background: #111e2d;
+  border: 1px solid #37526a;
+  border-radius: 9px;
+  box-shadow: 0 12px 30px #0006;
+  padding: 5px;
+}
+.suggestions button,
+.suggestions [role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 10px;
+  font-size: 13px;
+  border-radius: 5px;
+  color: var(--sub);
+}
+.suggestions button:hover,
+.suggestions button[aria-selected="true"] {
+  background: #1a3950;
+  color: var(--cyan);
+}
+.suggestions b {
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.suggestions code {
+  margin-left: auto;
+  font-size: 12px;
+}
+.suggestions small {
+  color: var(--cyan);
+  background: #143048;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.stockfilter .suggestions {
+  left: 0;
+}
+.security {
+  margin-bottom: var(--gap);
+  color: var(--sub);
+  font-size: 12px;
+}
+.security h2 {
+  font-size: 20px;
+}
+.security code {
+  font-size: 14px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 14px 0;
+  gap: 10px;
+}
+.facts b {
+  display: block;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 500;
+  margin-top: 4px;
+}
+.factSource {
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 22px;
+  font-size: 11px;
+}
+@media (max-width: 900px) {
+  .facts {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .security .panelhead {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 540px) {
+  .suggestions {
+    width: 100%;
+  }
+  .security h2 {
+    font-size: 17px;
+  }
+  .facts b {
+    font-size: 13px;
+  }
+  .security .panelhead .badge {
+    font-size: 10px;
+  }
+  .suggestions button {
+    gap: 5px;
+    padding: 10px 5px;
+  }
+}

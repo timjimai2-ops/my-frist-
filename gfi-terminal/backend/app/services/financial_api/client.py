@@ -32,6 +32,11 @@ class FinancialAPIClient:
             "asset_type": "a-share", "offset": str(offset), "limit": "10000"
         })
 
+    async def search_stocks(self, keyword: str) -> dict:
+        return await self._get("/api/meta/tickers/search", {
+            "asset_type": "a-share", "q": keyword, "limit": "10"
+        })
+
     async def snapshot_page(self, offset: int) -> dict:
         return await self._get("/api/a-share/prices/snapshot", {
             "offset": str(offset), "limit": "100"
