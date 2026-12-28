@@ -1,22 +1,54 @@
 "use client";
-import { Suspense, useState } from "react";
+import { Suspense, useState, useEffect } from "react";
 import StockSearch, { exchanges } from "@/components/StockSearch";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ChartCandlestick, Info } from "lucide-react";
+import { RangePicker } from "@/components/RangePicker";
+import { ChartCandlestick, Info, Maximize2, Minimize2 } from "lucide-react";
 import { Chart, Wait, Quality, Dot, Refresh } from "@/components/Common";
-import { useData, type Catalog, type HistoryData, type Bar, type MA } from "@/lib/api";
+import {
+  useData,
+  type Catalog,
+  type HistoryData,
+  type Candle,
+  type WindowSize,
+  windows,
+} from "@/lib/api";
 import { num, clock, colors, yi } from "@/lib/format";
 
 function StockView({ code }: { code: string }) {
   const [version, refresh] = useState(0);
   const profile = useData<Catalog>("stocks/" + code + "/profile", version);
   const stock = profile.data?.items[0];
-  const bars = useData<HistoryData<Bar>>("stocks/" + code + "/daily-k?recent=10", version);
-  const ma = useData<HistoryData<MA>>("indicators/ma?thscode=" + code + "&recent=10", version);
+  const params = useSearchParams();
+  const initialPeriod = params.get("interval") || "";
+  const initialSpan = params.get("span") || "";
+  const [interval, period] = useState(
+    ["1d", "1w", "1mo"].includes(initialPeriod) ? initialPeriod : "1d",
+  );
+  const [span, range] = useState(
+    "span=" +
+      (["1m", "3m", "6m", "1y", "3y", "5y", "10y", "all"].includes(initialSpan)
+        ? initialSpan
+        : "1y"),
+  );
+  const [enabled, toggle] = useState<WindowSize[]>([5, 10, 20, 60]);
+  const [expanded, expand] = useState(false);
+  const [page, jump] = useState(0);
+  const bars = useData<HistoryData<Candle>>(
+    "stocks/" + code + "/candles?interval=" + interval + "&" + span,
+    version,
+    true,
+  );
   const r = bars.data?.items.at(-1);
-  const averages = ma.data?.items ?? [];
-  const a = averages.find((i) => i.trading_date === r?.trading_date);
+  const label = interval === "1w" ? "周" : interval === "1mo" ? "月" : "日";
+  useEffect(() => {
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape") expand(false);
+    }
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   return (
     <>
       <div className="title">
@@ -74,13 +106,50 @@ function StockView({ code }: { code: string }) {
           <div role="status">{profile.error ?? "正在读取证券资料…"}</div>
         )}
       </section>
-      {r && bars.data ? (
-        <>
-          <section className="panel stock">
+      <section className={"panel stock researchStock" + (expanded ? " wideChart" : "")}>
+        <div className="chartToolbar">
+          <div className="switch">
+            {[
+              ["1d", "日K"],
+              ["1w", "周K"],
+              ["1mo", "月K"],
+            ].map(([v, l]) => (
+              <button
+                key={v}
+                aria-pressed={interval === v}
+                onClick={() => {
+                  period(v);
+                  jump(0);
+                }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <RangePicker
+            query={span}
+            change={(q) => {
+              range(q);
+              jump(0);
+            }}
+          />
+          <button
+            className="btn"
+            aria-label={expanded ? "还原图表" : "扩大图表"}
+            onClick={() => expand(!expanded)}
+          >
+            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+          </button>
+        </div>
+        {r && bars.data ? (
+          <>
             <div className="row panelhead">
               <ChartCandlestick />
               <h2>{r.thscode}</h2>
-              <b className="label">日 K</b>
+              <b className="label">
+                {label} K · {bars.data.total} 根
+              </b>
+              {r.incomplete && <b className="label">末期边界待核</b>}
               <b className="label">{r.adjusted === "none" ? "未复权 (none)" : r.adjusted}</b>
               <time>
                 {bars.data.start_date} 至 {bars.data.end_date}
@@ -102,26 +171,53 @@ function StockView({ code }: { code: string }) {
               ))}
             </div>
             <div className="maLegend">
-              <Dot color={colors.ma5} />
-              MA5 <b>{num(a?.ma5, 3)}</b>
-              <Dot color={colors.ma10} />
-              MA10 <b>{num(a?.ma10, 3)}</b>
+              {windows.map((n) => {
+                const k = `ma${n}` as const;
+                return (
+                  <button
+                    key={n}
+                    aria-pressed={enabled.includes(n)}
+                    onClick={() =>
+                      toggle((old) => (old.includes(n) ? old.filter((x) => x !== n) : [...old, n]))
+                    }
+                  >
+                    <Dot color={colors[k]} />
+                    MA{n} <b>{num(r[k], 3)}</b>
+                  </button>
+                );
+              })}
               <span>成交量 · 万股</span>
             </div>
             <div className="kchart">
-              <Chart kind="candle" rows={bars.data.items} averages={averages} />
+              <Chart kind="candle" rows={bars.data.items} enabled={enabled} />
             </div>
             <div className="note caution">
-              <Info size={14} />
-              {ma.error
-                ? "均线不可用：" + ma.error
-                : !ma.data
-                  ? "正在读取均线…"
-                  : "均线按有效收盘价计算，不足 5 / 10 条时留空。未复权价格受除权除息影响。"}
+              <Info size={14} />按{label}线收盘价计算，历史不足留空。未复权，除权除息会影响价格。
+              {interval !== "1d" && " * 表示周期可能未完整，节假日边界待核。"}
             </div>
-          </section>
+          </>
+        ) : (
+          <Wait error={bars.error} />
+        )}
+      </section>
+      {bars.data && (
+        <>
           <section className="panel history">
-            <h2>历史日线</h2>
+            <div className="row panelhead">
+              <h2>历史{label}线</h2>
+              <div className="paging">
+                <button disabled={!page} onClick={() => jump(page - 1)}>
+                  上一页
+                </button>
+                {page + 1} / {Math.ceil(bars.data.total / 30)}
+                <button
+                  disabled={(page + 1) * 30 >= bars.data.total}
+                  onClick={() => jump(page + 1)}
+                >
+                  下一页
+                </button>
+              </div>
+            </div>
             <div className="scroll">
               <table>
                 <thead>
@@ -134,8 +230,7 @@ function StockView({ code }: { code: string }) {
                       "收盘",
                       "成交量（股）",
                       "成交额（元）",
-                      "MA5",
-                      "MA10",
+                      ...windows.map((n) => "MA" + n),
                     ].map((h) => (
                       <th key={h}>{h}</th>
                     ))}
@@ -145,19 +240,23 @@ function StockView({ code }: { code: string }) {
                   {bars.data.items
                     .slice()
                     .reverse()
+                    .slice(page * 30, page * 30 + 30)
                     .map((v) => {
-                      const m = averages.find((x) => x.trading_date === v.trading_date);
                       return (
                         <tr key={v.trading_date}>
-                          <td>{v.trading_date}</td>
+                          <td>
+                            {v.trading_date}
+                            {v.incomplete ? " *" : ""}
+                          </td>
                           <td>{num(v.open_price)}</td>
                           <td>{num(v.high_price)}</td>
                           <td>{num(v.low_price)}</td>
                           <td>{num(v.close_price)}</td>
                           <td>{num(v.volume, 0)}</td>
                           <td>{num(v.turnover)}</td>
-                          <td>{num(m?.ma5, 3)}</td>
-                          <td>{num(m?.ma10, 3)}</td>
+                          {windows.map((n) => (
+                            <td key={n}>{num(v[`ma${n}`], 3)}</td>
+                          ))}
                         </tr>
                       );
                     })}
@@ -171,16 +270,13 @@ function StockView({ code }: { code: string }) {
             <div>页面刷新 {clock(bars.received)}</div>
           </footer>
         </>
-      ) : (
-        <section className="panel">
-          <Wait error={bars.error} />
-        </section>
       )}
     </>
   );
 }
 function StockPage() {
-  const code = (useSearchParams().get("code") ?? "600519.SH").toUpperCase();
+  const params = useSearchParams();
+  const code = (params.get("code") ?? "600519.SH").toUpperCase();
   if (!/^\d{6}\.(SH|SZ|BJ)$/.test(code))
     return (
       <>
@@ -191,7 +287,7 @@ function StockPage() {
         </section>
       </>
     );
-  return <StockView key={code} code={code} />;
+  return <StockView key={params.toString()} code={code} />;
 }
 export default function Page() {
   return (

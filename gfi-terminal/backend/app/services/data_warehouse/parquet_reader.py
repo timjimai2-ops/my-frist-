@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+import pyarrow.compute as pc
+from decimal import Decimal
 
 DAILY = "a_share_daily_k_1d_none_10y"
 RECENT = "a_share_daily_k_1d_none_10d"
@@ -46,6 +48,8 @@ def resolve(manifest):
     meta = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(meta, dict):
         raise ValueError("Invalid manifest")
+    if meta.get("source", "Financial-API") != "Financial-API":
+        raise ValueError("Unrecognized dump source")
     kind = meta.get("dump_id")
     if kind not in (DAILY, RECENT, EVENTS):
         raise ValueError("Unknown dump_id")
@@ -98,3 +102,61 @@ def batches(path, columns, offset, size):
                     continue
                 yield batch.slice(offset)
                 offset = 0
+
+def checked_digest(chunk):
+    """Normalize slice boundaries and null padding before hashing typed Arrow IPC."""
+    normalized = []
+    for field, values in zip(chunk.schema, chunk.columns):
+        dtype = field.type
+        if pa.types.is_decimal(dtype):
+            if dtype.precision > 38 or not 0 <= dtype.scale <= dtype.precision:
+                raise ValueError("Unsupported DECIMAL precision")
+            for value in values.to_pylist():
+                if value is not None and Decimal.from_float(float(value)) != value:
+                    raise ValueError("Inexact DOUBLE conversion: " + field.name)
+        elif pa.types.is_integer(dtype) and not field.name.endswith("_ms"):
+            low, high = pc.min_max(values).as_py().values()
+            if low is not None and (low < -(2**53) or high > 2**53):
+                if any(v is not None and int(float(v)) != v for v in values.to_pylist()):
+                    raise ValueError("Invalid records: precision anomalies in " + field.name)
+        normalized.append(pa.concat_arrays([values]))
+    batch = pa.RecordBatch.from_arrays(normalized, names=chunk.schema.names)
+    digest = hashlib.sha256(batch.schema.serialize())
+    digest.update(batch.serialize())
+    return digest.hexdigest()
+
+
+def verify_chunks(db, file, columns, job):
+    """Rebuild the original chunk boundaries even if the resume batch size changed."""
+    stream = batches(file, columns, 0, 65536)
+    part = None
+    count = 0
+    ledger = db.execute("""
+        SELECT batch_no,rows_read,rows_staged,content_sha256 FROM import_chunks
+        WHERE import_id=? ORDER BY batch_no
+    """, [job])
+    while record := ledger.fetchone():
+        number, read, written, digest = record
+        count += 1
+        if count != number or read != written or not 1 <= read <= 65536:
+            raise ValueError("Invalid chunk ledger")
+        if part is None or not len(part):
+            part = next(stream, None)
+        if part is None:
+            raise ValueError("Unexpected chunk")
+        # A resumed job may straddle a 65536 boundary.
+        pieces = []
+        while read:
+            if not len(part):
+                part = next(stream, None)
+                if part is None:
+                    raise ValueError("Truncated source")
+            take = min(read, len(part))
+            pieces.append(part.slice(0, take))
+            part = part.slice(take)
+            read -= take
+        chunk = pa.Table.from_batches(pieces).combine_chunks().to_batches()[0]
+        if checked_digest(chunk) != digest:
+            raise ValueError("Chunk digest mismatch")
+    if (part is not None and len(part)) or next(stream, None) is not None:
+        raise ValueError("Missing chunk")

@@ -1234,3 +1234,51 @@ tbody tr:hover {
     padding: 10px 5px;
   }
 }
+.chartToolbar, .ranges, .ranges button, .ranges form, .maLegend button, .paging {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px;
+}
+.chartToolbar {gap:12px; font-size:13px; color:var(--sub)}
+.chartToolbar .btn, .overviewRange time, .paging {margin-left:auto}
+.overviewRange {padding-block:10px}
+.ranges button, .paging button, .ranges input {padding:6px 10px;border-radius:5px}
+.ranges button:hover, .paging button:hover {color:var(--ink)}
+.ranges input {min-width:0; background:var(--side);border:1px solid var(--edge)}
+.ranges button[aria-pressed=true], .ranges form button {color:var(--cyan);background:#18364b}
+.ranges form {flex-basis:100%}
+.historyGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.seriesBox {height:220px;margin:12px 0}
+.warehouse {display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px 14px;margin:14px 0;font-size:13px}
+.warehouse dt, .paging {color:var(--sub)}
+.warehouse dd {text-align:right;overflow-wrap:anywhere}
+.warehouse code {color:var(--cyan);font-size:12px}
+.distributionCard .note {margin-top:12px}
+.researchStock .chartToolbar {padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--edge)}
+.researchStock .switch {margin:0;display:flex;flex-shrink:0}
+.researchStock .switch button {padding:7px 13px}
+.maLegend {flex-wrap:wrap}
+.maLegend button {padding:4px; font-size:12px; color:var(--ink)}
+.maLegend button[aria-pressed=false] {opacity:.55;text-decoration:line-through}
+.maLegend b {margin-right:6px}
+.wideChart {position:fixed;inset:0;z-index:200;overflow:auto;margin:0!important}
+.wideChart .kchart {height:max(400px,calc(100dvh - 300px))}
+body:has(.wideChart) {overflow:hidden}
+.paging {font-size:12px}
+.paging button:disabled {opacity:.4;cursor:default}
+.history table {white-space:nowrap}
+.researchStock .panelhead,.historyGrid .panelhead {flex-wrap:wrap}
+@media(max-width:1050px) {
+  .historyGrid {grid-template-columns:minmax(0,1fr)}
+  .researchStock .ranges {order:3;width:100%}
+  .chartToolbar {gap:8px}
+}
+@media(max-width:640px) {
+  .ranges {gap:2px}
+  .ranges button {padding:7px;font-size:12px}
+  .ranges input {width:42%;padding:5px}
+  .chartToolbar time {font-size:12px}
+  .maLegend button {font-size:11px;gap:3px}
+  .researchStock .kchart {height:390px}
+  .warehouse code {font-size:10px}
+  .historyGrid .note {line-height:1.6}
+  .researchStock .panelhead time {margin:0}
+}

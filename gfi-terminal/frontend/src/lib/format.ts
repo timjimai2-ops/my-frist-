@@ -5,6 +5,10 @@ export const colors = {
   accent: "#51c9fc",
   ma5: "#ffc662",
   ma10: "#ac91ff",
+  ma20: "#55d7ff",
+  ma60: "#ff91c9",
+  ma120: "#62e0b2",
+  ma250: "#edf3ff",
 };
 export type Value = number | null | undefined;
 export const num = (n: Value, digits = 2) =>

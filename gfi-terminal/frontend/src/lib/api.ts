@@ -3,6 +3,11 @@ import { useEffect, useState } from "react";
 
 type Status = "complete" | "partial" | "unavailable";
 export type Summary = {
+  mode: string;
+  snapshot_id: string | null;
+  validation_status: string;
+  imported_at: number | null;
+  official_checksum_status: string;
   source: string[];
   fetched_at: string;
   quality_status: Status;
@@ -38,6 +43,9 @@ export type Indices = {
   data: { indices?: Quote[] };
 };
 export type Breadth = {
+  adjacent_count: number;
+  gap_comparisons: number;
+  missing_previous: number;
   trading_date: string;
   valid_count: number;
   comparable_count: number;
@@ -75,6 +83,16 @@ export type Bar = {
   turnover: number;
   adjusted: string;
 };
+export const windows = [5, 10, 20, 60, 120, 250] as const;
+export type WindowSize = (typeof windows)[number];
+export type Candle = Bar &
+  Record<`ma${WindowSize}`, number | null> & {
+    first_date: string;
+    incomplete: boolean;
+    sessions: number;
+    interval: string;
+  };
+export type Trend = Breadth & Turnover & { amount_comparable: number };
 export type MA = {
   trading_date: string;
   ma5: number | null;
@@ -140,14 +158,28 @@ export function read<T>(path: string): Promise<T> {
   pending.set(path, job);
   return job;
 }
-export function useData<T>(path: string, revision = 0) {
+async function pages<T>(path: string) {
+  const url = path + "&page_size=1000&page=";
+  const first = await read<HistoryData<unknown>>(url + "1");
+  const items = [...first.items];
+  for (let page = 2; page <= Math.ceil(first.total / 1000); page++) {
+    const next = await read<HistoryData<unknown>>(url + page);
+    if (next.total !== first.total) throw new Error("数据范围已变化，请刷新");
+    items.push(...next.items);
+  }
+  if (items.length !== first.total) throw new Error("历史数据分页不完整，请刷新");
+  return { ...first, items } as T;
+}
+
+export function useData<T>(path: string, revision = 0, allPages = false) {
   const id = revision + ":" + path;
   const [state, update] = useState<{ id: string; data?: T; error?: string; received?: number }>({
     id: "",
   });
   useEffect(() => {
     let active = true;
-    read<T>(path).then(
+    if (!path) return;
+    (allPages ? pages<T>(path) : read<T>(path)).then(
       (data) => {
         if (active) update({ id, data, received: Date.now() });
       },
@@ -158,7 +190,7 @@ export function useData<T>(path: string, revision = 0) {
     return () => {
       active = false;
     };
-  }, [id, path]);
+  }, [id, path, allPages]);
   return state.id === id ? state : { id };
 }
 

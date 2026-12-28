@@ -19,11 +19,6 @@
 - data 包含 item、timestamp。item 记录含 date、date_ms。
 - 10 个日期均符合 yyyyMMdd，位于查询闭区间内，升序且无重复。
 
-```text
-20261214 20261215 20261216 20261217 20261218
-20261221 20261222 20261223 20261224 20261225
-```
-
 ## 贵州茅台快照
 
 [接口文档](https://fuyao.aicubes.cn/docs/api-reference/prices/) · `GET /api/a-share/prices/snapshot?thscodes=600519.SH`
@@ -31,13 +26,7 @@
 - request_id 为 `[REDACTED]`。
 - data 包含 item、timestamp、total。item 只有一条，thscode 与请求一致。
 
-| 已核对字段 | 来源值 |
-| --- | --- |
-| thscode | 600519.SH |
-| last_price | 1531.49 元 |
-| price_change_ratio_pct | +0.310463% |
-| volume | 2,068,055 股 |
-| turnover | 3,166,580,600 元 |
+- 已核对证券代码、最新价、涨跌幅、成交量和成交额字段。接口返回了预期字段，证券代码与请求一致。
 
 item 还包含 ticker、open_price、high_price、low_price、prev_price、price_change，合计 11 个字段。
 

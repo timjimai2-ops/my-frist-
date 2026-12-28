@@ -1,3 +1,4 @@
+from approval_fixture import signed_fixture
 import hashlib
 import json
 import tempfile
@@ -74,9 +75,12 @@ class WarehouseTests(unittest.TestCase):
         self.assertEqual(import_dump(self.db, manifest)["batch_id"], result["batch_id"])
         self.assertEqual(self.db.sql("select count(*) from stock_daily_k").fetchone(), (1,))
 
+    @patch("app.services.data_warehouse.revision.confirm", new=lambda summary: "fixture review")
+    @signed_fixture
     def test_increment(self):
         import_dump(self.db, self.dump([bar()], DAILY))
-        import_dump(self.db, self.dump([bar(0, 11.), bar(3)]))
+        import_dump(self.db, self.dump([bar(0, 11.), bar(3)]),
+                    policy="explicit_replace", approval="test-reviewed-correction")
         self.assertEqual(self.db.sql("select close_price, adjusted from stock_daily_k order by date_ms").fetchall(),
                          [(11., "none"), (10., "none")])
 

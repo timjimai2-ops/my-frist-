@@ -11,19 +11,19 @@
 | 16:53:01 | 代码表，asset_type=a-share，limit=10000，offset=0 | 5,589 条且代码唯一，均为 CNY，数据就绪时间 16:00:20.959 |
 | 16:53:04 | [股票快照](https://fuyao.aicubes.cn/docs/api-reference/prices/) /api/a-share/prices/snapshot，thscodes=600519.SH,000001.SZ | 2 条，数据就绪时间 16:52:59 |
 | 16:53:07 | 同路径，省略 thscodes，limit=3，offset=0 | 3 条，total=5589，数据就绪时间 16:53:01 |
-| 16:53:23 | [涨停池](https://fuyao.aicubes.cn/docs/api-reference/limit-up-data/) /api/a-share/special-data/limit-up-pool | 12 月 25 日，首页 3 条，pagination.total=29，pages=10 |
-| 16:53:25 | 同组 /api/a-share/special-data/limit-down-pool | 同日首页 3 条，pagination.total=90，pages=30 |
+| 16:53:23 | [涨停池](https://fuyao.aicubes.cn/docs/api-reference/limit-up-data/) /api/a-share/special-data/limit-up-pool | 首页请求成功，核对了分页总量和页数的返回结构 |
+| 16:53:25 | 同组 /api/a-share/special-data/limit-down-pool | 同日首页请求成功，核对了分页总量和页数的返回结构 |
 
-两池使用前一阶段日历已确认的 2026-12-25 上海零点 date_ms，page=1、size=3。29 和 90 只是分页元数据，未通过完整分页去重核验。没有把这两项与 12 月 27 日的快照合成同日结果。
+两池按前一阶段日历确认的交易日传入上海零点 date_ms，使用 page=1、size=1 验证分页。未遍历全部页面去重，不能将分页元数据认作已核实的涨跌停家数。未将两池与其他日期的快照合并。
 
-### 四个指数的来源快照
+### 四个指数的快照验证
 
-| 名称 | 指数代码 | 最新点位 | 前收 | 涨跌 | 涨跌幅 % | turnover 原值 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| 上证指数 | 000001.SH | 3557.74 | 3583.72 | -25.98 | -0.724945 | 556386300000 |
-| 深证成指 | 399001.SZ | 10310.0532 | 10478.0569 | -168.0037 | -1.603386 | 670110910000 |
-| 创业板指 | 399006.SZ | 2189.3339 | 2238.0433 | -48.7094 | -2.176428 | 307385210000 |
-| 科创50 | 000688.SH | 1234.62 | 1263.06 | -28.44 | -2.251675 | 72665330000 |
+| 名称 | 指数代码 | 验证结论 |
+| --- | --- | --- |
+| 上证指数 | 000001.SH | 代码与名称匹配，已返回快照 |
+| 深证成指 | 399001.SZ | 代码与名称匹配，已返回快照 |
+| 创业板指 | 399006.SZ | 代码与名称匹配，已返回快照 |
+| 科创50 | 000688.SH | 代码与名称匹配，已返回快照 |
 
 实际指数和个股快照的 data 均见 timestamp、total、item。首条记录字段为 thscode、ticker、volume、turnover、last_price、price_change、price_change_ratio_pct、open_price、high_price、low_price、prev_price。内部 index_code、latest_price、previous_close、change、change_percent 分别取 thscode、last_price、prev_price、price_change、price_change_ratio_pct。百分数不再乘 100，名称采用上述核对过的映射。
 

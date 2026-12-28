@@ -1,12 +1,11 @@
 "use client";
+import { RangePicker } from "@/components/RangePicker";
 import { useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
   Minus,
-  CalendarDays,
-  ChevronDown,
-  Clock3,
+  Activity,
   Database,
   ChartNoAxesColumn,
   ChartSpline,
@@ -20,7 +19,7 @@ import {
   type Indices,
   type Breadth,
   type Turnover,
-  type Coverage,
+  type Trend,
   type Summary,
 } from "@/lib/api";
 import { num, sign, signed, yi, colors, pct, clock } from "@/lib/format";
@@ -123,7 +122,7 @@ function Amount({ rows }: { rows: Turnover[] }) {
       <div className="amountline">
         <b>{num(yi(r[field]))}</b>亿元
         {field === "sample_total" && r.change_percent != null ? (
-          <span title={"较上交易日，" + r.comparable_count + " 只共同样本"}>
+          <span title={"较上交易日，" + (r as Trend).amount_comparable + " 只共同样本"}>
             同股较上日{" "}
             <strong className={sign(r.change_percent)}>{signed(r.change_percent, "%")}</strong>
           </span>
@@ -139,106 +138,107 @@ function Amount({ rows }: { rows: Turnover[] }) {
 }
 export default function Dashboard() {
   const [rev, refresh] = useState(0);
-  const [period, range] = useState(10);
-  const idx = useData<Indices>("market/indices", rev);
+  const [span, range] = useState("span=3m");
   const sum = useData<Summary>("market/history/summary", rev);
-  const history = useData<HistoryData<Breadth>>("market/history/breadth?recent=10", rev);
-  const turnover = useData<HistoryData<Turnover>>("market/history/turnover?recent=10", rev);
-  const coverage = useData<HistoryData<Coverage>>("market/history/coverage?recent=1", rev);
-  const r = history.data?.items.at(-1);
-  const s = sum.data,
-    cov = coverage.data?.items[0];
-  const pageTime = Math.max(
-    idx.received ?? 0,
-    sum.received ?? 0,
-    history.received ?? 0,
-    turnover.received ?? 0,
-    coverage.received ?? 0,
-  );
-  const errors = [idx, history, turnover, coverage, sum].every((x) => x.error);
+  const s = sum.data;
+  const idx = useData<Indices>(s?.mode === "production" ? "market/indices" : "", rev);
+  const history = useData<HistoryData<Trend>>("market/history/trends?" + span, rev, true);
+  const rows = history.data?.items;
+  const r = rows?.at(-1);
   return (
     <>
       <div className="title">
         <h1>市场总览</h1>
-        <Quality status={history.data?.quality_status || s?.quality_status || idx.data?.status} />
+        <Quality status={s?.quality_status} />
         <div className="actions">
-          <label className="btn period">
-            <CalendarDays size={15} />近 {period} 个交易日
-            <ChevronDown size={14} />
-            <select
-              aria-label="历史图表周期"
-              value={period}
-              onChange={(e) => range(+e.target.value)}
-            >
-              {[5, 10].map((n) => (
-                <option key={n} value={n}>
-                  近 {n} 个交易日
-                </option>
-              ))}
-            </select>
-          </label>
           <Refresh onClick={() => refresh(rev + 1)} />
         </div>
       </div>
-      {errors ? (
+      {s?.mode === "production" && <IndexCards value={idx.data} error={idx.error} />}
+      <section className="panel chartToolbar overviewRange">
+        <RangePicker query={span} change={range} />
+        <time>
+          {history.data &&
+            history.data.start_date +
+              " 至 " +
+              history.data.end_date +
+              " · " +
+              history.data.total +
+              " 日"}
+        </time>
+      </section>
+      {!rows || !r ? (
         <section className="panel pending">
           <Wait error={history.error} />
-          <Refresh onClick={() => refresh(rev + 1)} />
         </section>
       ) : (
         <>
-          <IndexCards value={idx.data} error={idx.error} />
           <div className="dashboard upper">
             <section className="panel distributionCard">
               <div className="row panelhead">
                 <ChartPie />
                 <h2>市场广度</h2>
-                <time>{r?.trading_date}</time>
+                <time>{r.trading_date}</time>
               </div>
-              {r?.comparable_count ? (
-                <Distribution r={r} />
-              ) : (
-                <Wait error={history.error || (r ? "缺少可比较的前收盘价" : undefined)} />
-              )}
+              {r.comparable_count ? <Distribution r={r} /> : <Wait error="缺少可比较的前收盘价" />}
+              <div className="note">
+                相邻可比 {num(r.adjacent_count, 0)}　跨缺日 {num(r.gap_comparisons, 0)}　缺前收{" "}
+                {num(r.missing_previous, 0)}
+              </div>
             </section>
             <section className="panel amount">
-              {turnover.data ? (
-                <Amount rows={turnover.data.items.slice(-period)} />
-              ) : (
-                <Wait error={turnover.error} />
-              )}
+              <Amount rows={rows} />
             </section>
           </div>
-          <div className="dashboard lower">
-            <section className="panel trend">
+          <div className="dashboard historyGrid">
+            <section className="panel">
               <div className="row panelhead">
                 <ChartNoAxesColumn />
                 <h2>历史市场广度</h2>
-                <span className="unit">家</span>
                 <div className="chartlegend">
                   <Dot color={colors.up} />
                   上涨
-                  <Dot color={colors.down} />
-                  下跌
                   <Dot color={colors.flat} />
                   平盘
+                  <Dot color={colors.down} />
+                  下跌
                 </div>
               </div>
-              {history.data ? (
-                <>
-                  <div className="bars">
-                    <Chart kind="breadth" rows={history.data.items.slice(-period)} />
-                  </div>
-                  <div className="note">
-                    <Info size={13} />
-                    {history.data.items.slice(-period)[0]?.up == null
-                      ? "首日缺少前收盘价，未计入涨跌统计。"
-                      : "按上一条有效未复权收盘价比较。"}
-                  </div>
-                </>
-              ) : (
-                <Wait error={history.error} />
-              )}
+              <div className="seriesBox">
+                <Chart kind="breadth" rows={rows} />
+              </div>
+              <div className="note">
+                按上一条有效收盘价比较，含跨缺日样本。未复权涨跌不代表投资收益。
+              </div>
+            </section>
+            <section className="panel">
+              <div className="row panelhead">
+                <ChartSpline />
+                <h2>分市场成交额</h2>
+                <div className="chartlegend">
+                  <Dot color={colors.accent} />
+                  沪市
+                  <Dot color={colors.ma5} />
+                  深市
+                  <Dot color={colors.ma10} />
+                  北交所
+                </div>
+              </div>
+              <div className="seriesBox">
+                <Chart kind="exchanges" rows={rows} />
+              </div>
+              <div className="note">单位 · 亿元　仅统计已采集样本，缺少记录时留空。</div>
+            </section>
+            <section className="panel">
+              <div className="row panelhead">
+                <Activity />
+                <h2>有效行情覆盖</h2>
+                <time>{num(r.valid_count, 0)} 只</time>
+              </div>
+              <div className="seriesBox">
+                <Chart kind="coverage" rows={rows} />
+              </div>
+              <div className="note">按当日有效记录计数，历史上市证券总数未知。</div>
             </section>
             <section className="panel quality">
               <div className="row panelhead">
@@ -246,60 +246,57 @@ export default function Dashboard() {
                 <h2>数据质量</h2>
                 <Quality status={s?.quality_status} />
               </div>
-              {s && cov ? (
+              {s ? (
                 <>
-                  <div className="row qualityline">
-                    候选覆盖率{" "}
-                    <span title={cov.trading_date}>
-                      {num(cov.valid_count, 0)} / {num(cov.candidate_count, 0)}
-                    </span>
-                    <b>{pct(cov.coverage)}</b>
-                  </div>
-                  <div className="track">
-                    <i style={{ width: pct(cov.coverage) }} />
-                  </div>
-                  <dl>
-                    {[
-                      ["行情记录", num(s.row_count, 0) + " 条"],
-                      ["唯一股票", num(s.ticker_count, 0) + " 只"],
-                      ["数据区间", s.start_date + " 至 " + s.end_date],
-                      ["数据来源", s.source.join("、") + " · DuckDB"],
-                      [
-                        "复权方式",
-                        s.adjusted.join() === "none" ? "未复权 (none)" : s.adjusted.join(),
-                      ],
-                    ].map(([key, val]) => (
-                      <div key={key}>
-                        <dt>{key}</dt>
-                        <dd>{val}</dd>
-                      </div>
-                    ))}
+                  <dl className="warehouse">
+                    <dt>运行模式</dt>
+                    <dd>{s.mode === "local_research" ? "个人研究" : "生产"} · 只读</dd>
+                    <dt>数据范围</dt>
+                    <dd>
+                      {s.start_date} 至 {s.end_date}
+                    </dd>
+                    <dt>历史日 K</dt>
+                    <dd>
+                      {num(s.row_count, 0)} 条 · {num(s.ticker_count, 0)} 只
+                    </dd>
+                    <dt>数据来源</dt>
+                    <dd>
+                      {s.source.join("、")} ·{" "}
+                      {s.adjusted.join(",") === "none" ? "未复权" : s.adjusted.join(",")}
+                    </dd>
+                    <dt>快照 ID</dt>
+                    <dd>
+                      <code>{s.snapshot_id ?? "基础库"}</code>
+                    </dd>
+                    <dt>校验状态</dt>
+                    <dd>
+                      {s.validation_status} · 官方校验 {s.official_checksum_status}
+                    </dd>
+                    <dt>最近入库</dt>
+                    <dd>
+                      {s.imported_at
+                        ? new Date(s.imported_at).toLocaleString("sv-SE", {
+                            timeZone: "Asia/Shanghai",
+                          })
+                        : "未知"}
+                    </dd>
                   </dl>
                   <div className="note caution">
-                    <Info size={13} />
-                    候选数为历史参考，样本不代表完整市场。
+                    <Info size={14} />
+                    历史退市证券覆盖未核实，存在幸存者偏差。
                   </div>
                 </>
               ) : (
-                <Wait error={sum.error || coverage.error} />
+                <Wait error={sum.error} />
               )}
             </section>
           </div>
-          <footer>
-            <div>
-              <Clock3 size={13} />
-              指数就绪 {clock(idx.data?.data_timestamp)} ·{" "}
-              {idx.data?.trading_date || "交易日未核实"}
-            </div>
-            <div>
-              历史样本 {r?.trading_date || "—"} · 有效 {num(r?.valid_count, 0)} 只
-            </div>
-            <div>指数获取 {clock(idx.data?.fetched_at)}</div>
-            <div>广度获取 {clock(history.data?.fetched_at)}</div>
-            <div>页面刷新 {clock(pageTime || null)}</div>
-          </footer>
         </>
       )}
+      <footer>
+        <div>历史样本 · 本地 DuckDB</div>
+        <div>页面刷新 {clock(history.received)}</div>
+      </footer>
     </>
   );
 }

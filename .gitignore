@@ -20,6 +20,7 @@ api_key*
 *.token
 .gfi-secrets/
 gfi-terminal/data/warehouse/
+gfi-terminal/data/research/
 gfi-terminal/data/inbox/
 *.duckdb
 *.duckdb.wal

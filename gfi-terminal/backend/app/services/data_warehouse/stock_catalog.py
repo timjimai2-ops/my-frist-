@@ -12,8 +12,12 @@ import pyarrow as pa
 
 from ..market.data_timestamp_service import from_ms, now
 from ..market.stock_universe_service import code_of
-from .duckdb_manager import transaction, DEFAULT_DB
+from .duckdb_manager import transaction, DEFAULT_DB, Writer
+from .maintenance import checked_path, gate
 
+HISTORY_DDL = """CREATE TABLE IF NOT EXISTS stock_identity_history (
+            thscode VARCHAR, batch_id VARCHAR, observed_at TIMESTAMPTZ, raw_record_hash VARCHAR,
+            attributes JSON, PRIMARY KEY(thscode,batch_id))"""
 SOURCE = "同花顺 Financial-API /api/meta/tickers/list"
 DATASET = "a-share-tickers"
 DATES = ("list_date", "end_date", "last_trade_date", "last_delivery_date")
@@ -49,6 +53,12 @@ def digest(path):
 
 
 def backup(path, target):
+    target = checked_path(target)
+    with gate(target.parent):
+        return _backup(path, target)
+
+
+def _backup(path, target):
     if Path(str(path) + ".wal").exists():
         raise ValueError("Unresolved WAL")
     before = digest(path)
@@ -98,12 +108,10 @@ def sync_copy(path, snapshot, expected_count):
     checksum = hashlib.sha256("".join(sorted(r["raw_record_hash"] for r in rows)).encode()).hexdigest()
     version = str(stamp)
     batch = uuid4().hex
-    with duckdb.connect(str(path)) as db, transaction(db):
+    with Writer(path, initialize=False) as db, transaction(db):
         for col, kind in EXTRA.items():
             db.execute(f"ALTER TABLE stock_universe ADD COLUMN IF NOT EXISTS {col} {kind}")
-        db.execute("""CREATE TABLE IF NOT EXISTS stock_identity_history (
-            thscode VARCHAR, batch_id VARCHAR, observed_at TIMESTAMPTZ, raw_record_hash VARCHAR,
-            attributes JSON, PRIMARY KEY(thscode,batch_id))""")
+        db.execute(HISTORY_DDL)
         last = db.execute("SELECT max(source_timestamp_ms) FROM stock_universe").fetchone()[0]
         if last and stamp < last:
             raise ValueError("Stale catalog")

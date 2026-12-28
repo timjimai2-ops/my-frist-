@@ -5,6 +5,10 @@ from .adjustment_service import invalid_event
 from .parquet_reader import BARS, EVENTS
 
 
+class DuplicateConflict(ValueError):
+    """Multiple distinct source records share a business key."""
+
+
 def validate(db, stage, kind, meta):
     day = "ex_date_ms" if kind == EVENTS else "date_ms"
     invalid = f"""
@@ -22,6 +26,11 @@ def validate(db, stage, kind, meta):
         """
         for name in BARS[5:]:
             invalid += f" OR {name} IS NULL OR NOT isfinite({name}) OR {name} < 0"
+    # Comparisons against DOUBLE must not silently round a different integer or decimal.
+    for name, dtype, *_ in db.execute(f"DESCRIBE {stage}").fetchall():
+        if (name not in ("thscode", "currency", "interval", "ticker", "adjusted", day)
+                and dtype not in ("FLOAT", "DOUBLE")):
+            invalid += f' OR TRY_CAST(CAST("{name}" AS DOUBLE) AS {dtype}) IS DISTINCT FROM "{name}"'
     rows, tickers, bad, first, last = db.execute(f"""
         SELECT count(*), count(distinct thscode), count(*) FILTER (WHERE {invalid}),
                min({day}), max({day}) FROM {stage}
@@ -41,6 +50,6 @@ def validate(db, stage, kind, meta):
     if rows != unique:
         distinct = db.execute(f"SELECT count(*) FROM (SELECT DISTINCT * FROM {stage})").fetchone()[0]
         if distinct != unique:
-            raise ValueError("Conflicting duplicate keys")
+            raise DuplicateConflict("Conflicting duplicate keys")
     return dict(row_count=rows, ticker_count=tickers, duplicate_count=rows-unique,
                 anomaly_count=bad, first_ms=first, last_ms=last)

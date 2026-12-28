@@ -82,11 +82,11 @@ def query(path, service, params, code=None):
         values["code"] = code
         filters.append("thscode = $code")
     if service.lookback == "ma" and start:
-        # Nine valid observations suffice even across gaps in the stock's history.
+        # Include the full warmup for MA250, even across gaps.
         filters.append("date_ms >= $start_ms")
         warmup = f"""UNION ALL (SELECT *, true AS valid FROM stock_daily_k
                      WHERE thscode = $code AND date_ms < $start_ms AND ({VALID})
-                     ORDER BY date_ms DESC LIMIT 9)"""
+                     ORDER BY date_ms DESC LIMIT 249)"""
     elif service.lookback == "previous_day" and start:
         filters.append("""date_ms >= coalesce(
             (SELECT max(date_ms) FROM stock_daily_k WHERE date_ms < $start_ms), $start_ms)""")
